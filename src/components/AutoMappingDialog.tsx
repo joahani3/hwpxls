@@ -1,5 +1,6 @@
 import { useState, useRef, useLayoutEffect, useEffect, useCallback, useMemo } from "react";
 import { Sparkles, Check, X, Zap } from "lucide-react";
+import { ScreenId } from "./ScreenId";
 import { HwpTable, ExcelTemplate, ExcelCell, CellMapping } from "../types";
 import { mappingColor } from "../mappingColors";
 
@@ -61,6 +62,10 @@ export function AutoMappingDialog({ hwpTables, template, initialHwpTable, initia
   const [dialogPos, setDialogPos] = useState<{ x: number; y: number } | null>(null);
   const dragStart = useRef<{ mx: number; my: number; dx: number; dy: number } | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  // 언마운트 시 드래그 리스너 정리
+  useEffect(() => () => { dragCleanupRef.current?.(); }, []);
 
   const onHeaderMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -77,6 +82,11 @@ export function AutoMappingDialog({ hwpTables, template, initialHwpTable, initia
     };
     const onUp = () => {
       dragStart.current = null;
+      dragCleanupRef.current = null;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    dragCleanupRef.current = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
@@ -363,9 +373,10 @@ export function AutoMappingDialog({ hwpTables, template, initialHwpTable, initia
     <div className="fixed inset-0 bg-black/40 z-50" style={dialogPos ? {} : { display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div
         ref={dialogRef}
-        className="bg-white rounded-xl shadow-2xl w-[860px] max-h-[90vh] flex flex-col"
+        className="bg-white rounded-xl shadow-2xl w-[860px] max-h-[90vh] flex flex-col relative"
         style={dialogPos ? { position: "fixed", left: dialogPos.x, top: dialogPos.y } : {}}
       >
+        <ScreenId id="AUTOMAPPING" />
 
         {/* 헤더 (드래그 핸들) */}
         <div

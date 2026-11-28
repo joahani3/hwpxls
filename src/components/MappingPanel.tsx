@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { CellMapping } from "../types";
+import { ScreenId } from "./ScreenId";
 import { mappingColor } from "../mappingColors";
 
 interface Props {
@@ -28,7 +29,8 @@ export function MappingPanel({ mappings, onDelete }: Props) {
   }
 
   return (
-    <div className="flex gap-2 px-3 py-2 overflow-x-auto h-full items-start">
+    <div className="flex gap-2 px-3 py-2 overflow-x-auto h-full items-start relative isolate">
+      <ScreenId id="MAPPING" />
       {mappings.map((m, i) => {
         const color = mappingColor(i);
 

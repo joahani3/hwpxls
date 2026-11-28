@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openPath } from "@tauri-apps/plugin-shell";
 import { X, FolderOpen, FileSpreadsheet, ClipboardList, ArrowLeft } from "lucide-react";
+import { ScreenId } from "./ScreenId";
 import { HwpTable, CellMapping, ChangeLogEntry, ExcelTemplate } from "../types";
 import { mappingColor } from "../mappingColors";
 
@@ -18,6 +19,15 @@ function colLetter(col: number): string {
   let n = col + 1;
   while (n > 0) { n--; r = String.fromCharCode(65 + (n % 26)) + r; n = Math.floor(n / 26); }
   return r;
+}
+
+// "B5" → {row:4, col:1}
+function parseAddress(addr: string): { row: number; col: number } | null {
+  const m = addr.match(/^([A-Z]+)(\d+)$/i);
+  if (!m) return null;
+  let col = 0;
+  for (const ch of m[1].toUpperCase()) col = col * 26 + (ch.charCodeAt(0) - 64);
+  return { row: parseInt(m[2]) - 1, col: col - 1 };
 }
 
 export function ResultCompareDialog({ hwpTables, mappings, outputPath, changeLog, onClose }: Props) {
@@ -79,6 +89,7 @@ export function ResultCompareDialog({ hwpTables, mappings, outputPath, changeLog
   if (showChangeLog) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col bg-white">
+        <ScreenId id="RESULT-LOG" />
         <div className="flex items-center gap-3 px-4 py-2.5 bg-gray-900 text-white shrink-0">
           <button onClick={() => setShowChangeLog(false)} className="btn btn-gray">
             <ArrowLeft size={13} /> 비교 화면으로
@@ -101,15 +112,13 @@ export function ResultCompareDialog({ hwpTables, mappings, outputPath, changeLog
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-gray-800 text-white">
-                  <th className="px-3 py-2 text-left font-semibold w-20">셀 주소</th>
-                  <th className="px-3 py-2 text-left font-semibold w-1/2">원본값</th>
-                  <th className="px-3 py-2 text-left font-semibold w-1/2">바꾼 값</th>
+                  <th className="px-3 py-2 text-left font-semibold w-1/2">원본 값</th>
+                  <th className="px-3 py-2 text-left font-semibold w-1/2">변경 후 값</th>
                 </tr>
               </thead>
               <tbody>
                 {changeLog.map((entry, i) => (
                   <tr key={i} className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}>
-                    <td className="px-3 py-2 font-mono text-gray-500 border-b border-gray-100">{entry.address}</td>
                     <td className="px-3 py-2 border-b border-gray-100">
                       <span className="text-red-600 line-through whitespace-pre-wrap">{entry.original}</span>
                     </td>
@@ -129,6 +138,7 @@ export function ResultCompareDialog({ hwpTables, mappings, outputPath, changeLog
   // ── 비교 화면 ──
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
+      <ScreenId id="RESULT" />
       {/* 헤더 바 */}
       <div className="flex items-center gap-2 px-4 py-2.5 bg-gray-900 text-white shrink-0">
         <FileSpreadsheet size={15} className="text-green-400 shrink-0" />
@@ -243,6 +253,10 @@ export function ResultCompareDialog({ hwpTables, mappings, outputPath, changeLog
                   if (r !== c.row || cl !== c.col) covered.add(`${r},${cl}`);
             }
             const sheetIdx = resultTemplate.sheets.indexOf(displaySheet);
+            // 변경된 셀 집합 (address → row,col)
+            const changedCells = new Set(
+              changeLog.map(e => parseAddress(e.address)).filter(Boolean).map(p => `${p!.row},${p!.col}`)
+            );
             return (
               <>
                 {dataSheets.length > 1 && (
@@ -272,18 +286,29 @@ export function ResultCompareDialog({ hwpTables, mappings, outputPath, changeLog
                             const cell = cellMap.get(`${r},${c}`);
                             const mIdx = xlMappingIdx(sheetIdx, r, c);
                             const color = mIdx >= 0 ? mappingColor(mIdx) : null;
+                            const isChanged = changedCells.has(`${r},${c}`);
                             return (
                               <td key={c}
                                 rowSpan={cell && cell.merge_rows > 1 ? cell.merge_rows : undefined}
                                 colSpan={cell && cell.merge_cols > 1 ? cell.merge_cols : undefined}
-                                style={color ? { background: color.bg, outline: `2px solid ${color.border}`, position: "relative" } : undefined}
+                                style={{
+                                  ...(isChanged
+                                    ? { background: "#dbeafe", outline: "2px solid #3b82f6", outlineOffset: "-2px", position: "relative" as const }
+                                    : color
+                                    ? { background: color.bg, outline: `2px solid ${color.border}`, position: "relative" as const }
+                                    : {}),
+                                }}
                               >
-                                {color && (
+                                {color && !isChanged && (
                                   <span style={{ position: "absolute", top: 1, right: 2, background: color.badge, color: "#fff", fontSize: 9, fontWeight: 700, borderRadius: 3, padding: "0 3px", lineHeight: "14px", pointerEvents: "none" }}>
                                     {mIdx + 1}
                                   </span>
                                 )}
-                                {cell?.value || ""}
+                                {isChanged ? (
+                                  <span style={{ color: "#1d4ed8", fontWeight: 600 }}>{cell?.value || ""}</span>
+                                ) : (
+                                  cell?.value || ""
+                                )}
                               </td>
                             );
                           })}

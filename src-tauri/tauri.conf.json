@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "증거목록 엑셀변환기",
   "mainBinaryName": "hwpxls",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "identifier": "com.hwpxls.app",
   "build": {
     "beforeDevCommand": "pnpm dev",

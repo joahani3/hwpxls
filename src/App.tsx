@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { listen } from "@tauri-apps/api/event";
 import { AlertCircle, Bug, Info, FileText, FileSpreadsheet, ClipboardList, X, Sparkles, RefreshCw } from "lucide-react";
+import { ScreenId } from "./components/ScreenId";
 
 import {
   HwpTable,
@@ -330,7 +331,8 @@ export default function App() {
     : "";
 
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
+    <div className="flex flex-col h-screen bg-gray-50 relative isolate">
+      <ScreenId id="MAIN" />
       {/* 헤더 */}
       <header className="bg-white border-b border-gray-200 px-4 py-2.5 flex items-center gap-3 shrink-0">
         <h1 className="text-sm font-bold text-gray-800 mr-2">hwpxls</h1>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { FileSpreadsheet, Play } from "lucide-react";
+import { ScreenId } from "./ScreenId";
 import { ExcelTemplate, ExcelCell, CellMapping } from "../types";
 import { mappingColor } from "../mappingColors";
 
@@ -37,6 +38,7 @@ export function ExcelTemplateView({
   headerRow, onHeaderRowSelect,
 }: Props) {
   const [hoverRow, setHoverRow] = useState<number | null>(null);
+  const [selectedRow, setSelectedRow] = useState<number | null>(null);
   if (!template) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3">
@@ -91,7 +93,8 @@ export function ExcelTemplateView({
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative isolate">
+      <ScreenId id="EXCEL-TMPL" />
       {template.sheets.length > 1 && (
         <div className="tab-bar shrink-0">
           {template.sheets.map((s, i) => (
@@ -136,8 +139,10 @@ export function ExcelTemplateView({
             {rows.map((r) => {
               const isHeaderRow = headerRow === r;
               const isHoverRow = hoverRow === r && inSelectMode;
+              const isSelectedRow = !inSelectMode && selectedRow === r;
               let trBg: string | undefined;
               if (isHeaderRow) trBg = "#dcfce7";
+              else if (isSelectedRow) trBg = "#dbeafe";
               else if (isHoverRow) trBg = "#f0fdf4";
 
               return (
@@ -147,10 +152,17 @@ export function ExcelTemplateView({
                 onMouseLeave={() => inSelectMode && setHoverRow(null)}
               >
                 <td
-                  className={`row-header ${isHeaderRow ? "!bg-green-500 !text-white font-bold" : isHoverRow ? "!bg-green-200" : ""}`}
-                  style={onHeaderRowSelect ? { cursor: ROW_SELECT_CURSOR } : undefined}
-                  onClick={() => onHeaderRowSelect?.(r)}
-                  title={onHeaderRowSelect ? `${r + 1}행을 헤더로 선택` : undefined}
+                  className={`row-header ${
+                    isHeaderRow ? "!bg-green-500 !text-white font-bold" :
+                    isSelectedRow ? "!bg-blue-500 !text-white font-bold" :
+                    isHoverRow ? "!bg-green-200" : ""
+                  }`}
+                  style={{ cursor: ROW_SELECT_CURSOR }}
+                  onClick={() => {
+                    if (inSelectMode) onHeaderRowSelect?.(r);
+                    else setSelectedRow(prev => prev === r ? null : r);
+                  }}
+                  title={inSelectMode ? `${r + 1}행을 헤더로 선택` : `${r + 1}행 선택`}
                 >{r + 1}</td>
                 {cols.map((c) => {
                   if (covered.has(`${r},${c}`)) return null;
@@ -160,6 +172,8 @@ export function ExcelTemplateView({
                   const mergeRows = cell?.merge_rows ?? 1;
                   const cellInHeader = isCellInHeaderRow(r, mergeRows);
                   const cellInHover = isCellInHoverRow(r, mergeRows);
+                  const cellInSelected = !inSelectMode && selectedRow !== null
+                    && selectedRow >= r && selectedRow < r + mergeRows;
 
                   return (
                     <td key={c}
@@ -167,8 +181,10 @@ export function ExcelTemplateView({
                       colSpan={cell && cell.merge_cols > 1 ? cell.merge_cols : undefined}
                       style={{
                         ...(cellInHeader ? { background: "#dcfce7" } : {}),
+                        ...(cellInSelected && !cellInHeader ? { background: "#dbeafe", outline: "1.5px solid #93c5fd", outlineOffset: "-1px" } : {}),
                         ...(cellInHover && !cellInHeader ? { background: "#f0fdf4" } : {}),
-                        ...(color && !cellInHeader ? { background: color.bg, outline: `2px solid ${color.border}`, position: "relative" as const } : {}),
+                        ...(color && !cellInHeader && !cellInSelected ? { background: color.bg, outline: `2px solid ${color.border}`, position: "relative" as const } : {}),
+                        ...(color && cellInSelected ? { position: "relative" as const } : {}),
                         ...(inSelectMode ? { cursor: ROW_SELECT_CURSOR } : {}),
                       }}
                       onClick={() => {

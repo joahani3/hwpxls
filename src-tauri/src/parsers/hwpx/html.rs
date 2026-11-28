@@ -26,6 +26,11 @@ pub fn section_to_html(xml: &str) -> String {
     let mut cell_colspan: u32 = 1;
     let mut cell_rowspan: u32 = 1;
 
+    // data-r/c/ti 추적
+    let mut tbl_idx: i32 = -1;
+    let mut row_idx: u32 = 0;
+    let mut col_idx: u32 = 0;
+
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref e)) => {
@@ -33,13 +38,16 @@ pub fn section_to_html(xml: &str) -> String {
                 match tag.as_str() {
                     "tbl" => {
                         if in_tbl == 0 {
-                            out.push_str("<table>");
+                            tbl_idx += 1;
+                            row_idx = 0;
+                            out.push_str(&format!("<table data-ti=\"{}\">", tbl_idx));
                             row_open = false;
                         }
                         in_tbl += 1;
                     }
                     "tr" if in_tbl > 0 && !in_tc => {
-                        if row_open { out.push_str("</tr>"); }
+                        if row_open { out.push_str("</tr>"); row_idx += 1; }
+                        col_idx = 0;
                         out.push_str("<tr>");
                         row_open = true;
                     }
@@ -111,7 +119,11 @@ pub fn section_to_html(xml: &str) -> String {
                             // 셀 닫기
                             let cs = if cell_colspan > 1 { format!(" colspan=\"{}\"", cell_colspan) } else { String::new() };
                             let rs = if cell_rowspan > 1 { format!(" rowspan=\"{}\"", cell_rowspan) } else { String::new() };
-                            out.push_str(&format!("<td{}{}>", cs, rs));
+                            out.push_str(&format!(
+                                "<td{}{} data-ti=\"{}\" data-r=\"{}\" data-c=\"{}\">",
+                                cs, rs, tbl_idx, row_idx, col_idx
+                            ));
+                            col_idx += cell_colspan;
                             let txt = cell_buf.trim_end_matches("<br>").to_string();
                             if txt.is_empty() { out.push_str("&nbsp;"); } else { out.push_str(&txt); }
                             out.push_str("</td>");

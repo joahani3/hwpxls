@@ -294,7 +294,8 @@ pub fn export_excel(
         hist.write_string_with_format(1, 0, "헤더행", &key_fmt).map_err(|e| e.to_string())?;
         hist.write_number(1, 1, header_row as f64).map_err(|e| e.to_string())?;
 
-        hist.set_column_width(0, 10).map_err(|e| e.to_string())?;
+        // col 0 = 셀 주소 (내부 식별용, 열 너비 0으로 숨김)
+        hist.set_column_width(0, 0).map_err(|e| e.to_string())?;
         hist.set_column_width(1, 40).map_err(|e| e.to_string())?;
         hist.set_column_width(2, 40).map_err(|e| e.to_string())?;
 
@@ -302,8 +303,8 @@ pub fn export_excel(
         if let Some(entries) = change_log_entries {
             if !entries.is_empty() {
                 hist.write_string_with_format(3, 0, "셀 주소", &header_fmt).map_err(|e| e.to_string())?;
-                hist.write_string_with_format(3, 1, "원본값", &header_fmt).map_err(|e| e.to_string())?;
-                hist.write_string_with_format(3, 2, "바꾼 값", &header_fmt).map_err(|e| e.to_string())?;
+                hist.write_string_with_format(3, 1, "원본 값", &header_fmt).map_err(|e| e.to_string())?;
+                hist.write_string_with_format(3, 2, "변경 후 값", &header_fmt).map_err(|e| e.to_string())?;
 
                 for (i, entry) in entries.iter().enumerate() {
                     let r = (i + 4) as u32;

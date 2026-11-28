@@ -1,4 +1,5 @@
 import { X, Download, Mail, FileText } from "lucide-react";
+import { ScreenId } from "./ScreenId";
 import { save } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 
@@ -33,7 +34,8 @@ export function InfoDialog({ onClose }: Props) {
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl shadow-2xl w-[400px] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-xl shadow-2xl w-[400px] flex flex-col overflow-hidden relative">
+        <ScreenId id="INFO" />
 
         {/* 헤더 */}
         <div className="flex items-center gap-2 px-5 py-3.5 border-b border-gray-100">

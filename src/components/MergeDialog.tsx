@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { ExcelCell } from "../types";
+import { ScreenId } from "./ScreenId";
 
 interface Props {
   hwpText: string;
@@ -13,7 +14,8 @@ export function MergeDialog({ hwpText, excelCell, onConfirm, onCancel }: Props) 
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-      <div className="bg-white rounded-xl shadow-2xl p-6 max-w-md w-full mx-4">
+      <div className="bg-white rounded-xl shadow-2xl p-6 max-w-md w-full mx-4 relative">
+        <ScreenId id="MERGE" />
         <div className="flex items-center mb-3">
           <h3 className="text-base font-semibold text-gray-900">
             {isMerged ? "병합 셀 매핑 확인" : "매핑 확인"}

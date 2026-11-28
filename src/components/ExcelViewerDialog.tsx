@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open as openPath } from "@tauri-apps/plugin-shell";
-import { X, FolderOpen, FileSpreadsheet, ArrowRight, Check } from "lucide-react";
+import { X, FolderOpen, FileSpreadsheet, Check } from "lucide-react";
 import { ExcelTemplate } from "../types";
+import { ScreenId } from "./ScreenId";
 
 interface Props {
   path: string;
@@ -38,38 +39,48 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
   }, [path]);
 
   /** 변경내역 시트에서 메타 + 변경 맵 추출 */
-  const { changeMap, storedHeaderRow } = useMemo<{
-    changeMap: Map<string, ChangeEntry>;
+  const { changeMap, changeList, storedHeaderRow } = useMemo<{
+    changeMap: Map<string, ChangeEntry>;   // "row,col" → entry (셀 하이라이트용)
+    changeList: ChangeEntry[];             // 주소 없는 경우용 순수 목록
     storedHeaderRow: number | null;
   }>(() => {
     const map = new Map<string, ChangeEntry>();
-    if (!template) return { changeMap: map, storedHeaderRow: null };
+    const list: ChangeEntry[] = [];
+    if (!template) return { changeMap: map, changeList: list, storedHeaderRow: null };
     const logSheet = template.sheets.find(s => s.name === "변경내역");
-    if (!logSheet) return { changeMap: map, storedHeaderRow: null };
+    if (!logSheet) return { changeMap: map, changeList: list, storedHeaderRow: null };
     const cm = new Map(logSheet.cells.map(c => [`${c.row},${c.col}`, c.value ?? ""]));
 
     // 헤더행 메타 (row=1, col=1)
     const headerRowVal = cm.get("1,1");
     const storedHeaderRow = headerRowVal != null && headerRowVal !== ""
-      ? parseInt(headerRowVal, 10)
-      : null;
+      ? parseInt(headerRowVal, 10) : null;
 
-    // 변경 내역 (row>=4, 이전 형식 row>=3 호환)
-    const dataStart = cm.get("3,0") === "셀 주소" ? 4 : 3;
-    for (let r = dataStart; r < logSheet.max_row; r++) {
-      const addr = cm.get(`${r},0`) ?? "";
-      const orig = cm.get(`${r},1`) ?? "";
-      const repl = cm.get(`${r},2`) ?? "";
-      if (!addr) continue;
-      const pos = parseAddress(addr);
-      if (pos) map.set(`${pos.row},${pos.col}`, { original: orig, replaced: repl });
+    // col 0 이 "셀 주소" 헤더면 주소 포함 형식
+    const hasAddrCol = cm.get("3,0") === "셀 주소";
+    for (let r = 4; r < logSheet.max_row; r++) {
+      if (hasAddrCol) {
+        const addr = cm.get(`${r},0`) ?? "";
+        const orig = cm.get(`${r},1`) ?? "";
+        const repl = cm.get(`${r},2`) ?? "";
+        if (!addr) continue;
+        const pos = parseAddress(addr);
+        if (pos) { map.set(`${pos.row},${pos.col}`, { original: orig, replaced: repl }); list.push({ original: orig, replaced: repl }); }
+      } else {
+        // 주소 없는 2열 형식 — 하이라이트 불가, 목록만 수집
+        const orig = cm.get(`${r},0`) ?? "";
+        const repl = cm.get(`${r},1`) ?? "";
+        if (orig || repl) list.push({ original: orig, replaced: repl });
+      }
     }
-    return { changeMap: map, storedHeaderRow };
+    return { changeMap: map, changeList: list, storedHeaderRow };
   }, [template]);
 
   const [changedOnly, setChangedOnly] = useState(false);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [selectedRow, setSelectedRow] = useState<number | null>(null);
 
+  // 셀 주소가 있어야 "변경내역만 보기/원본데이터" 버튼이 의미 있음
   const hasChanges = changeMap.size > 0;
   const fileName = path.split(/[\\/]/).pop() ?? path;
 
@@ -91,6 +102,7 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white">
+      <ScreenId id="RESULT-VIEWER" top={80} />
       {/* 헤더 */}
       <div className="flex items-center gap-2 px-4 py-2.5 bg-gray-900 text-white shrink-0">
         <FileSpreadsheet size={15} className="text-green-400 shrink-0" />
@@ -116,7 +128,7 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
             <button
               onClick={() => setActiveSheet(-1)}
               className={`tab-item${activeSheet === -1 ? " active" : ""}`}>
-              변경내역 {changeMap.size > 0 && `(${changeMap.size})`}
+              변경내역 {changeList.length > 0 && `(${changeList.length})`}
             </button>
           )}
           {/* 토글 필 — 데이터 시트 볼 때만, 우측 정렬 */}
@@ -152,42 +164,33 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
         {template && activeSheet === -1 && logSheet && (() => {
           const cm = new Map(logSheet.cells.map(c => [`${c.row},${c.col}`, c.value ?? ""]));
           const metaDate = cm.get("0,1") ?? "";
-          const dataStart = cm.get("3,0") === "셀 주소" ? 4 : 3;
-          const dataRows: Array<{ address: string; original: string; replaced: string }> = [];
-          for (let r = dataStart; r < logSheet.max_row; r++) {
-            const addr = cm.get(`${r},0`) ?? "";
-            const orig = cm.get(`${r},1`) ?? "";
-            const repl = cm.get(`${r},2`) ?? "";
-            if (addr || orig || repl) dataRows.push({ address: addr, original: orig, replaced: repl });
-          }
+          const dataRows = changeList;
           return (
-            <div className="max-w-3xl mx-auto space-y-2">
+            <div className="max-w-3xl mx-auto">
               {metaDate && <p className="text-[10px] text-gray-400 italic mb-3">변경일시: {metaDate}</p>}
               {dataRows.length === 0 && (
                 <div className="text-xs text-gray-400 text-center py-8">변경 내역이 없습니다.</div>
               )}
-              {dataRows.map((row, i) => (
-                <div key={i} className="flex items-stretch gap-0 rounded-lg overflow-hidden border border-gray-200 shadow-sm text-xs">
-                  <div className="flex items-center justify-center px-3 py-2 bg-gray-800 text-white font-mono font-bold text-[11px] shrink-0 min-w-[52px]">
-                    {row.address}
-                  </div>
-                  <div className="flex-1 px-3 py-2 bg-red-50 border-r border-red-200">
-                    <div className="text-[9px] font-semibold text-red-400 uppercase tracking-wide mb-0.5">원본</div>
-                    <div className="text-red-700 font-medium whitespace-pre-wrap break-all">
-                      {row.original || <span className="text-red-300 italic">(빈 값)</span>}
-                    </div>
-                  </div>
-                  <div className="flex items-center px-2 bg-gray-50 text-gray-400 shrink-0">
-                    <ArrowRight size={14} />
-                  </div>
-                  <div className="flex-1 px-3 py-2 bg-blue-50 border-l border-blue-200">
-                    <div className="text-[9px] font-semibold text-blue-400 uppercase tracking-wide mb-0.5">바꾼 값</div>
-                    <div className="text-blue-700 font-medium whitespace-pre-wrap break-all">
-                      {row.replaced || <span className="text-blue-300 italic">(빈 값)</span>}
-                    </div>
-                  </div>
-                </div>
-              ))}
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="bg-gray-800 text-white">
+                    <th className="px-3 py-2 text-left font-semibold w-1/2">원본 값</th>
+                    <th className="px-3 py-2 text-left font-semibold w-1/2">변경 후 값</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dataRows.map((row, i) => (
+                    <tr key={i} className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}>
+                      <td className="px-3 py-2 border-b border-gray-100">
+                        <span className="text-red-600 line-through whitespace-pre-wrap">{row.original || <span className="text-gray-300 italic no-underline">(빈 값)</span>}</span>
+                      </td>
+                      <td className="px-3 py-2 border-b border-gray-100">
+                        <span className="text-blue-700 font-medium whitespace-pre-wrap">{row.replaced || <span className="text-gray-300 italic">(빈 값)</span>}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           );
         })()}
@@ -212,13 +215,24 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(r => (
-                  <tr key={r} style={!isVisible(r) ? { visibility: "collapse" } : undefined}>
-                    <td className="row-header">{r + 1}</td>
+                {rows.map(r => {
+                  const isRowSelected = selectedRow === r;
+                  return (
+                  <tr key={r} style={{
+                    ...(!isVisible(r) ? { visibility: "collapse" } : {}),
+                    ...(isRowSelected ? { background: "#dbeafe" } : {}),
+                  }}>
+                    <td
+                      className={`row-header${isRowSelected ? " !bg-blue-500 !text-white font-bold" : ""}`}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setSelectedRow(prev => prev === r ? null : r)}
+                    >{r + 1}</td>
                     {cols.map(c => {
                       if (covered.has(`${r},${c}`)) return null;
                       const cell = cellMap.get(`${r},${c}`);
                       const change = changeMap.get(`${r},${c}`);
+                      const mergeRows = cell?.merge_rows ?? 1;
+                      const cellInSelected = selectedRow !== null && selectedRow >= r && selectedRow < r + mergeRows;
                       return (
                         <td key={c}
                           rowSpan={cell && cell.merge_rows > 1 ? cell.merge_rows : undefined}
@@ -227,7 +241,9 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
                             ? showOriginal
                               ? { background: "#fffbeb", outline: "2px solid #f59e0b", padding: 0 }
                               : { background: "#fffbeb", outline: "2px solid #f59e0b" }
-                            : undefined}
+                            : cellInSelected
+                              ? { background: "#dbeafe", outline: "1.5px solid #93c5fd", outlineOffset: "-1px" }
+                              : undefined}
                         >
                           {change && showOriginal ? (
                             <div style={{ position: "relative", padding: "3px 4px 14px 4px", minWidth: 0 }}>
@@ -245,7 +261,8 @@ export function ExcelViewerDialog({ path, onClose }: Props) {
                       );
                     })}
                   </tr>
-                ))}
+                );
+              })}
               </tbody>
             </table>
           );

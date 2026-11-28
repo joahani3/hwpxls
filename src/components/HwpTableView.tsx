@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { FileText } from "lucide-react";
+import { ScreenId } from "./ScreenId";
 
 // 행 선택 커서: 오른쪽 화살표 (스프레드시트 행 선택 스타일)
 const ROW_SELECT_CURSOR = (() => {
@@ -88,7 +89,8 @@ export function HwpTableView({
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative isolate">
+      <ScreenId id="HWP-TABLE" />
       {tables.length > 0 && (
         <div className="tab-bar shrink-0">
           {tables.map((t, i) => (
@@ -131,7 +133,7 @@ export function HwpTableView({
               const isHint = inSelectMode && r < hintRowCount && !isHoverRow && hintOn;
               let trBg: string | undefined;
               if (isHeaderRow) trBg = "#dbeafe";
-              else if (isHoverRow) trBg = "#eff6ff";
+              else if (isHoverRow) trBg = "#bfdbfe";
 
               return (
               <tr key={r}
@@ -140,7 +142,7 @@ export function HwpTableView({
                 onMouseLeave={() => inSelectMode && setHoverRow(null)}
               >
                 <td
-                  className={`row-header ${isHeaderRow ? "!bg-blue-400 !text-white font-bold" : isHoverRow ? "!bg-blue-200" : isHint ? "header-hint-blink-num" : ""}`}
+                  className={`row-header ${isHeaderRow ? "!bg-blue-400 !text-white font-bold" : isHoverRow ? "!bg-blue-400 !text-white font-bold" : isHint ? "header-hint-blink-num" : ""}`}
                   style={onHeaderRowsSelect ? { cursor: ROW_SELECT_CURSOR } : undefined}
                   onClick={() => onHeaderRowsSelect?.([r])}
                   title={onHeaderRowsSelect ? `${r + 1}행을 헤더로 선택` : undefined}
@@ -166,7 +168,7 @@ export function HwpTableView({
                       className={isSelected ? "selected-hwp" : ""}
                       style={{
                         ...(cellInHeader && !isSelected ? { background: "#dbeafe" } : {}),
-                        ...(cellInHover && !cellInHeader && !isSelected ? { background: "#eff6ff" } : {}),
+                        ...(cellInHover && !cellInHeader && !isSelected ? { background: "#bfdbfe" } : {}),
                         ...(color && !isSelected && !cellInHeader ? { background: color.bg, outline: `2px solid ${color.border}`, position: "relative" as const } : {}),
                         ...(inSelectMode ? { cursor: ROW_SELECT_CURSOR } : {}),
                       }}
